@@ -1,17 +1,29 @@
 # Capitol Watch
 
-A civic-research dashboard for publicly reported financial transactions by U.S. government officials.
+A civic-research dashboard for publicly reported financial disclosures and historical market prices.
 
-**Important:** A reported transaction is not evidence of insider trading or wrongdoing. Disclosures generally do not provide an exact execution time or price. Capitol Watch keeps filing data separate from market-price history.
+**Live dashboard:** https://capitol-watch.capitol-watch.workers.dev
 
-## Features
-- Searchable, source-attributed disclosure records.
-- Interactive stock-price charts with hover date/time and price.
-- Daily, weekly, monthly, and intraday intervals where market-data history supports them.
-- Markers for reported transaction dates and trading volume.
-- CSV import for normalized public disclosure data.
+## Current deployment
 
-## Run locally
+The Cloudflare Worker serves the dashboard, historical price chart, and House filing index. Cloudflare D1 stores filing metadata.
+
+- Interactive Plotly stock chart with hover date/time, price, and volume.
+- Historical market prices from Yahoo Finance (availability and rate limits can change).
+- House Clerk Periodic Transaction Report (PTR) filing-index collection, scheduled every six hours.
+- Original House Clerk PDF links retained for each filing.
+- Filing-index records are deduplicated by the Clerk's document ID.
+
+## Automated collection scope and limitations
+
+The scheduled collector currently scans the official House Clerk yearly ZIP indexes for the current year and the prior two years. It imports records marked as Periodic Transaction Reports (PTRs), including filer name, state/district, filing date, document ID, and official PDF URL.
+
+**This first collection stage discovers PTR filings; it does not yet extract the stock-by-stock transaction rows from each PDF.** The dashboard labels these as filings rather than completed trade records. E-filed PDFs can contain selectable text; paper scans may require OCR and human review. No ticker, transaction date, trade direction, or amount is invented from an index row.
+
+Senate eFD reports require a separate workflow and acceptance of the Senate public-access terms. Executive-branch disclosure availability varies: OGE posts some senior officials' reports, while many others must be requested from the employing agency using the applicable public-access process. Therefore this deployment is not yet comprehensive across all branches.
+
+## Run locally (Python prototype)
+
 Requires Python 3.11+.
 
 ```bash
@@ -20,31 +32,19 @@ pip install -r requirements.txt
 uvicorn app.main:app --reload
 ```
 
-Open http://127.0.0.1:8000. API docs: http://127.0.0.1:8000/docs.
+Open http://127.0.0.1:8000.
 
-## Chart interpretation
-Historical bars come from Yahoo Finance via yfinance. Availability, intraday lookback, symbol coverage, and rate limits can change. Hover values show the closing/last price for that market-data bar—not an official's actual execution price. A disclosure marker represents the reported transaction date only, unless a filing explicitly supplies a time.
+## Data interpretation
 
-## CSV import
-Required columns: `official_name,office,asset,transaction_type,source_name,source_url`.
-Optional columns: `ticker,transaction_date,disclosure_date,amount_min,amount_max,amount_display,owner,source_document_id,notes`.
+Market chart values are market prices for the selected bar, not an official's actual execution price. A filing date is not the same as a transaction date or execution time. Disclosed amounts are ranges and must remain ranges. A filing is not proof of wrongdoing or a conflict of interest.
 
-Use ISO dates (`YYYY-MM-DD`). Preserve the filing's amount range and wording; do not invent an exact amount. Leave ticker blank if the source does not identify one. Keep original source URLs.
+## Official sources
 
-## Coverage roadmap
-House periodic transaction reports and annual disclosures; Senate reports; OGE public financial disclosure resources; and agency ethics-office disclosures where public release is available. Coverage and publication formats differ. Do not imply complete government-wide coverage.
-
-## Data integrity
-- Keep transaction date separate from disclosure date.
-- Preserve reported amount ranges and original filings.
-- Record owner category when available.
-- Preserve amendments as separate source events.
-- Mark uncertain extraction for human review.
-- Do not label a disclosure proof of a conflict or illegal activity.
-
-## Configuration
-- `CAPITOL_WATCH_DB`: SQLite path (default `data/capitol_watch.sqlite3`).
-- `CAPITOL_WATCH_IMPORT_TOKEN`: optional bearer token for the CSV import endpoint.
+- House Clerk public disclosure index: https://disclosures-clerk.house.gov/
+- House financial disclosure guidance: https://ethics.house.gov/financial-disclosure/
+- Senate public disclosure information: https://www.senate.gov/legislative/Public_Disclosure/financial-disclosure.htm
+- OGE public disclosure resources: https://www.oge.gov/web/OGE.nsf/publicresources_disclosure-faq
 
 ## Disclaimer
-For civic research and transparency. Public disclosures can be incomplete, delayed, amended, or ambiguous. The project does not determine whether any law was violated and does not provide investment recommendations.
+
+For civic research and transparency. Public disclosures can be incomplete, delayed, amended, or ambiguous. Capitol Watch does not determine whether any law was violated and does not provide investment recommendations.
